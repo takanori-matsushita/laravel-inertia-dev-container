@@ -1,0 +1,37 @@
+{
+    "name": "Laravel + React + Inertia (Sail)",
+    "dockerComposeFile": ["../compose.yaml"],
+    "service": "laravel.test",
+    "workspaceFolder": "/var/www/html",
+    "shutdownAction": "stopCompose",
+
+    "initializeCommand": "bash .devcontainer/initialize.sh",
+    "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+    "remoteUser": "sail",
+
+    "forwardPorts": [80, 5173, 5432],
+    "portsAttributes": {
+        "80": { "label": "Laravel app" },
+        "5173": { "label": "Vite dev server" },
+        "5432": { "label": "Postgres (dev)" }
+    },
+
+    "features": {
+        "ghcr.io/devcontainers-extra/features/bun:1": {}
+    },
+
+    "customizations": {
+        "vscode": {
+            "extensions": ["bmewburn.vscode-intelephense-client", "biomejs.biome", "bradlc.vscode-tailwindcss", "editorconfig.editorconfig"],
+            "settings": {
+                "editor.defaultFormatter": "biomejs.biome",
+                "editor.formatOnSave": true,
+                "editor.codeActionsOnSave": {
+                    "quickfix.biome": "explicit",
+                    "source.organizeImports.biome": "explicit"
+                }
+            }
+        }
+    }
+}
