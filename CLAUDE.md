@@ -28,6 +28,8 @@ docker compose exec laravel.test <command>   # コンテナ内で artisan/compos
 docker compose down && docker compose up -d
 ```
 
+devcontainer 内では Claude Code(`claude`)も利用可能(`ghcr.io/anthropics/devcontainer-features/claude-code` feature)。`~/.claude`(認証情報・設定・履歴)は名前付きボリューム(`claude-code-config-${devcontainerId}`)で再構築後も保持される。このボリュームは初回マウント時に root所有・空の状態で作られ、CLIのネイティブバイナリのpostinstallも失敗することがあるため、`.devcontainer/setup-claude.sh`(`onCreateCommand`、`sail`権限で実行)が `sudo` で所有権修正とバイナリの再インストールを行う。`sail` への passwordless sudo は `common-utils` feature で付与している(Sailの標準イメージには元々sudoが無い)。
+
 ### バックエンド(PHP/Laravel)
 
 ```bash

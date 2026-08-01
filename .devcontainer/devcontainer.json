@@ -6,6 +6,7 @@
     "shutdownAction": "stopCompose",
 
     "initializeCommand": "bash .devcontainer/initialize.sh",
+    "onCreateCommand": "bash .devcontainer/setup-claude.sh",
     "postCreateCommand": "bash .devcontainer/post-create.sh",
 
     "remoteUser": "sail",
@@ -17,8 +18,16 @@
         "5432": { "label": "Postgres (dev)" }
     },
 
+    "mounts": ["source=claude-code-config-${devcontainerId},target=/home/sail/.claude,type=volume"],
+
     "features": {
-        "ghcr.io/devcontainers-extra/features/bun:1": {}
+        "ghcr.io/devcontainers-extra/features/bun:1": {},
+        "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {},
+        "ghcr.io/devcontainers/features/common-utils:2": {
+            "username": "sail",
+            "installZsh": false,
+            "upgradePackages": false
+        }
     },
 
     "customizations": {
