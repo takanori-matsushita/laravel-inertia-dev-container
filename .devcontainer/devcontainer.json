@@ -11,9 +11,9 @@
 
     "remoteUser": "sail",
 
-    "forwardPorts": [80, 5173, 5432],
+    "forwardPorts": [8080, 5173, 5432],
     "portsAttributes": {
-        "80": { "label": "Laravel app" },
+        "8080": { "label": "Laravel app" },
         "5173": { "label": "Vite dev server" },
         "5432": { "label": "Postgres (dev)" }
     },
