@@ -51,9 +51,17 @@ bun run lint         # biome lint --write .
 bun run format       # biome format --write .
 bun run format:check # biome format .
 bun run check        # biome check --write .(フォーマット + lint + import整理をまとめて実行)
+bun run test         # bun testでフロントエンドのテストを実行(Vitestは未使用)
 ```
 
 Lint/フォーマットは ESLint/Prettier ではなく **Biome**(`biome.json`)を使用する。`resources/js/components/ui/**`(shadcn/ui生成コード)はリント対象だがフォーマット対象外(overridesで指定)。`nursery.useSortedClasses` でTailwindクラスの並び替えを行う(対象関数: `clsx`, `cn`)。`public/` はビルド成果物・静的アセット用ディレクトリのため対象外。
+
+## テストコード生成
+
+テストケース・テストコードを生成する際の詳細な指示(アウトライン→実装の2段階フロー、AAA、テストデータのライフサイクル管理、モック禁止方針など)は、対象がバックエンド(PHP)かフロントエンド(TypeScript)かでディレクトリスコープの CLAUDE.md に分けている:
+
+- サーバーサイド(PHPUnit)向け: `tests/CLAUDE.md`
+- フロントエンド(Vitest)向け: `resources/js/CLAUDE.md`
 
 ## アーキテクチャ
 
@@ -73,6 +81,7 @@ Lint/フォーマットは ESLint/Prettier ではなく **Biome**(`biome.json`)�
 - `components/ui/` — shadcn/ui のプリミティブ(Radixベース)。`components.json` が shadcn CLI を設定する(エイリアス: `@/components`、`@/lib`、`@/hooks`、`@/components/ui`)。
 - パスエイリアス `@/*` → `resources/js/*`(`tsconfig.json`)。importは相対パスではなく `@/components/...` のように書く。
 - Tailwind v4、CSSファーストの設定(`tailwind.config.js` は無し)— テーマトークンは `resources/css/app.css` 冒頭の `@theme` ブロックに定義されている。
+- フロントエンドのテストランナーは Vitest ではなく **`bun test`**(Bun組み込み)。DOM環境は `happy-dom`(`@happy-dom/global-registrator`)、コンポーネントテストは `@testing-library/react` + `@testing-library/jest-dom` を使用する。`bunfig.toml` の `[test].preload` で `resources/js/test-utils/happydom.ts`(DOM登録)→ `resources/js/test-utils/testing-library.ts`(matchers拡張・`cleanup`)の順にプリロードする(happy-domの登録が完了してからtesting-library関連のインポートを評価させるため、意図的に2ファイルに分離している)。カスタムmatcherの型は `resources/js/test-utils/matchers.d.ts` で `bun:test` の `Matchers`/`AsymmetricMatchers` を宣言マージして補っている。
 
 ### API / モバイル認証(`routes/api.php`)
 

@@ -1,0 +1,2 @@
+[test]
+preload = ["./resources/js/test-utils/happydom.ts", "./resources/js/test-utils/testing-library.ts"]
