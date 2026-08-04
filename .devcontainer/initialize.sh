@@ -24,3 +24,24 @@ set_env() {
 
 set_env WWWUSER "$(id -u)"
 set_env WWWGROUP "$(id -g)"
+
+# compose.yaml's laravel.test build context is vendor/laravel/sail/runtimes/8.5,
+# but vendor/ is normally populated by `composer install` running INSIDE the
+# container via post-create.sh. On a fresh clone this is a chicken-and-egg
+# problem: the container image can't even build without vendor/ existing yet.
+# Bootstrap it here, on the host, with a throwaway composer container before
+# `docker compose up` (which the CLI runs right after this script) tries to build.
+# Note: this uses the generic `composer` image (not laravelsail/phpNN-composer,
+# which as of writing has no PHP 8.5 tag) with --ignore-platform-reqs and
+# --no-scripts, since its PHP version/extensions won't match the project's.
+# It only needs to populate vendor/ enough for the Sail build context to exist;
+# post-create.sh runs the real `composer install` inside the container after build.
+if [ ! -f vendor/autoload.php ]; then
+    echo "vendor/ not found; bootstrapping via a throwaway composer container..."
+    docker run --rm \
+        -u "$(id -u):$(id -g)" \
+        -v "$(pwd):/var/www/html" \
+        -w /var/www/html \
+        composer:latest \
+        composer install --no-interaction --ignore-platform-reqs --no-scripts
+fi
