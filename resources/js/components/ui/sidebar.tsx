@@ -1,6 +1,6 @@
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { PanelLeft } from 'lucide-react';
+import { Menu, PanelLeft } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -75,18 +75,6 @@ const SidebarProvider = React.forwardRef<
     const toggleSidebar = React.useCallback(() => {
         return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
     }, [isMobile, setOpen]);
-
-    // Listen for mobile navigation events
-    React.useEffect(() => {
-        const handleMobileNavigation = () => {
-            if (isMobile) {
-                setOpenMobile(false);
-            }
-        };
-
-        window.addEventListener('mobile-navigation', handleMobileNavigation);
-        return () => window.removeEventListener('mobile-navigation', handleMobileNavigation);
-    }, [isMobile]);
 
     // Adds a keyboard shortcut to toggle the sidebar.
     React.useEffect(() => {
@@ -229,6 +217,7 @@ Sidebar.displayName = 'Sidebar';
 const SidebarTrigger = React.forwardRef<React.ElementRef<typeof Button>, React.ComponentProps<typeof Button>>(
     ({ className, onClick, ...props }, ref) => {
         const { toggleSidebar } = useSidebar();
+        const isMobile = useIsMobile();
 
         return (
             <Button
@@ -236,14 +225,15 @@ const SidebarTrigger = React.forwardRef<React.ElementRef<typeof Button>, React.C
                 data-sidebar="trigger"
                 variant="ghost"
                 size="icon"
-                className={cn('h-7 w-7', className)}
+                // Larger tap target on mobile (44px+ touch target guideline); compact from md up.
+                className={cn('h-11 w-11 md:h-7 md:w-7', className)}
                 onClick={(event) => {
                     onClick?.(event);
                     toggleSidebar();
                 }}
                 {...props}
             >
-                <PanelLeft />
+                {isMobile ? <Menu /> : <PanelLeft />}
                 <span className="sr-only">Toggle Sidebar</span>
             </Button>
         );
