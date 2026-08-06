@@ -14,16 +14,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 環境(devcontainer / Sail)
 
-このプロジェクトは Sail の Docker Compose スタック(`compose.yaml`: `laravel.test` アプリサービス + `pgsql` サービス)内で動作する。devcontainer で開くか、手動なら以下:
+このプロジェクトは Sail の Docker Compose スタック(`compose.yaml`: `app` アプリサービス + `pgsql` サービス)内で動作する。devcontainer で開くか、手動なら以下:
 
 ```bash
 docker compose up -d               # app + pgsql を起動
-docker compose exec laravel.test <command>   # コンテナ内で artisan/composer/bun を実行
+docker compose exec app <command>   # コンテナ内で artisan/composer/bun を実行
 ```
 
 `.devcontainer/initialize.sh` は**ホスト側**でビルド前に実行され、`WWWUSER`/`WWWGROUP`(ホストのUID/GID)を `.env` に書き込む — compose ファイルがこれらを要求するが、`sail` シェルスクリプト以外にこれをエクスポートする仕組みが無いため必要。`.devcontainer/post-create.sh` は作成後に**コンテナ内**で実行され、`composer install`・`bun install`・条件付き `key:generate` を行った後、Postgres の起動を待って(最大30回でタイムアウト)から `migrate` を実行する。
 
-**既知の注意点**: コンテナの再ビルド/リネーム後に `pgsql` コンテナが `laravel.test` から DNS 解決できなくなることがある(例: `could not translate host name "pgsql"`)。これは Docker ネットワークのアタッチが古い状態のまま残っているのが原因。以下で完全に作り直せば解決する:
+**既知の注意点**: コンテナの再ビルド/リネーム後に `pgsql` コンテナが `app` から DNS 解決できなくなることがある(例: `could not translate host name "pgsql"`)。これは Docker ネットワークのアタッチが古い状態のまま残っているのが原因。以下で完全に作り直せば解決する:
 ```bash
 docker compose down && docker compose up -d
 ```

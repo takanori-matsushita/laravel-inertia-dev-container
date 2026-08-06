@@ -1,7 +1,7 @@
 {
     "name": "Laravel + React + Inertia (Sail)",
     "dockerComposeFile": ["../compose.yaml"],
-    "service": "laravel.test",
+    "service": "app",
     "workspaceFolder": "/var/www/html",
     "shutdownAction": "stopCompose",
 

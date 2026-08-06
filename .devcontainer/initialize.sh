@@ -25,7 +25,7 @@ set_env() {
 set_env WWWUSER "$(id -u)"
 set_env WWWGROUP "$(id -g)"
 
-# compose.yaml's laravel.test build context is vendor/laravel/sail/runtimes/8.5,
+# compose.yaml's app build context is vendor/laravel/sail/runtimes/8.5,
 # but vendor/ is normally populated by `composer install` running INSIDE the
 # container via post-create.sh. On a fresh clone this is a chicken-and-egg
 # problem: the container image can't even build without vendor/ existing yet.

@@ -8,7 +8,7 @@ IN_CONTAINER := $(shell [ -f /.dockerenv ] && echo 1 || echo 0)
 ifeq ($(IN_CONTAINER),1)
 EXEC :=
 else
-EXEC := docker compose exec -T laravel.test
+EXEC := docker compose exec -T app
 endif
 
 .PHONY: help setup env up composer-install bun-install key wait-db migrate

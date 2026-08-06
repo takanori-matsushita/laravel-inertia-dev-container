@@ -13,6 +13,6 @@ pre-commit:
                 if command -v php > /dev/null 2>&1; then
                     vendor/bin/pint '{staged_files}'
                 else
-                    docker compose exec -T laravel.test vendor/bin/pint '{staged_files}'
+                    docker compose exec -T app vendor/bin/pint '{staged_files}'
                 fi
             stage_fixed: true
