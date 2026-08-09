@@ -1,21 +1,15 @@
 <?php
 
-namespace Tests\Feature\Api;
-
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\PersonalAccessToken;
-use Tests\TestCase;
 
-class TokenTest extends TestCase
-{
-    use RefreshDatabase;
+/*
+ * Sanctumトークンの発行・更新(モバイルクライアント向けのJSON API)を検証する。
+ */
 
-    public function test_users_can_create_a_token_with_valid_credentials()
-    {
-        $user = User::factory()->create([
-            'password' => bcrypt('password'),
-        ]);
+describe('トークンの発行', function () {
+    test('正しい認証情報を送信した時、トークンが発行されること', function () {
+        $user = User::factory()->create(['password' => bcrypt('password')]);
 
         $response = $this->postJson('/api/tokens/create', [
             'email' => $user->email,
@@ -24,15 +18,12 @@ class TokenTest extends TestCase
         ]);
 
         $response->assertOk();
-        $this->assertNotEmpty($response->getContent());
-        $this->assertDatabaseCount('personal_access_tokens', 1);
-    }
+        expect($response->getContent())->not->toBeEmpty();
+        expect(PersonalAccessToken::count())->toBe(1);
+    });
 
-    public function test_users_cannot_create_a_token_with_invalid_credentials()
-    {
-        $user = User::factory()->create([
-            'password' => bcrypt('password'),
-        ]);
+    test('誤った認証情報を送信した時、エラーになりトークンが発行されないこと', function () {
+        $user = User::factory()->create(['password' => bcrypt('password')]);
 
         $response = $this->postJson('/api/tokens/create', [
             'email' => $user->email,
@@ -41,16 +32,16 @@ class TokenTest extends TestCase
         ]);
 
         $response->assertUnprocessable();
-        $this->assertDatabaseCount('personal_access_tokens', 0);
-    }
+        expect(PersonalAccessToken::count())->toBe(0);
+    });
+});
 
-    public function test_guests_cannot_refresh_a_token()
-    {
+describe('トークンの更新', function () {
+    test('トークンなしで更新しようとした時、認証エラーになること', function () {
         $this->postJson('/api/tokens/refresh')->assertUnauthorized();
-    }
+    });
 
-    public function test_authenticated_users_can_refresh_their_token()
-    {
+    test('更新した時、古いトークンが破棄され新しいトークンに置き換わること', function () {
         $user = User::factory()->create();
         $plainTextToken = $user->createToken('phone')->plainTextToken;
         $originalTokenId = $user->tokens()->sole()->id;
@@ -58,36 +49,30 @@ class TokenTest extends TestCase
         $response = $this->postJsonAsToken($plainTextToken, '/api/tokens/refresh');
 
         $response->assertOk();
-
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $originalTokenId]);
-        $this->assertDatabaseCount('personal_access_tokens', 1);
-
         $newToken = PersonalAccessToken::sole();
-        $this->assertSame('phone', $newToken->name);
-        $this->assertNotSame($originalTokenId, $newToken->id);
-    }
+        expect($newToken->name)->toBe('phone');
+        expect($newToken->id)->not->toBe($originalTokenId);
+    });
 
-    public function test_refreshing_a_token_preserves_its_abilities()
-    {
+    test('更新した時、元のトークンが持っていた権限(abilities)が引き継がれること', function () {
         $user = User::factory()->create();
         $plainTextToken = $user->createToken('phone', ['orders:read'])->plainTextToken;
 
         $this->postJsonAsToken($plainTextToken, '/api/tokens/refresh')->assertOk();
 
-        $this->assertSame(['orders:read'], PersonalAccessToken::sole()->abilities);
-    }
+        expect(PersonalAccessToken::sole()->abilities)->toBe(['orders:read']);
+    });
 
-    public function test_refreshed_token_can_be_used_but_the_old_one_cannot()
-    {
+    test('更新後は新しいトークンだけが使え、古いトークンは使えなくなること', function () {
         $user = User::factory()->create();
         $plainTextToken = $user->createToken('phone')->plainTextToken;
 
         $newPlainTextToken = $this->postJsonAsToken($plainTextToken, '/api/tokens/refresh')->getContent();
 
         $this->getJsonAsToken($plainTextToken, '/api/user')->assertUnauthorized();
-
         $this->getJsonAsToken($newPlainTextToken, '/api/user')
             ->assertOk()
             ->assertJsonPath('id', $user->id);
-    }
-}
+    });
+});

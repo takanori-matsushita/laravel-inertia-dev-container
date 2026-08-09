@@ -21,7 +21,9 @@ docker compose up -d               # app + pgsql を起動
 docker compose exec app <command>   # コンテナ内で artisan/composer/bun を実行
 ```
 
-`.devcontainer/initialize.sh` は**ホスト側**でビルド前に実行され、`WWWUSER`/`WWWGROUP`(ホストのUID/GID)を `.env` に書き込む — compose ファイルがこれらを要求するが、`sail` シェルスクリプト以外にこれをエクスポートする仕組みが無いため必要。`.devcontainer/post-create.sh` は作成後に**コンテナ内**で実行され、`composer install`・`bun install`・条件付き `key:generate` を行った後、Postgres の起動を待って(最大30回でタイムアウト)から `migrate` を実行する。
+`make` はホスト/devcontainer のどちらからでも実行でき(`/.dockerenv` の有無で `docker compose exec` を挟むか判定する)、ホストにPHPが無くてもテストを回せる。`make help` で一覧。テストは `make test`(バックエンド)/ `make test-component` / `make test-e2e` / `make test-all`。
+
+`.devcontainer/initialize.sh` は**ホスト側**でビルド前に実行され、`WWWUSER`/`WWWGROUP`(ホストのUID/GID)を `.env` に書き込む — compose ファイルがこれらを要求するが、`sail` シェルスクリプト以外にこれをエクスポートする仕組みが無いため必要。`.devcontainer/post-create.sh` は作成後に**コンテナ内**で実行され、`composer install`・`bun install`・`bun run build`(アセットが無いと `@vite` が manifest を見つけられず全ページ500になる)・条件付き `key:generate` を行った後、Postgres の起動を待って(最大30回でタイムアウト)から `migrate` を実行する。ホストから同じ手順を踏むなら `make setup`(同内容)。
 
 **既知の注意点**: コンテナの再ビルド/リネーム後に `pgsql` コンテナが `app` から DNS 解決できなくなることがある(例: `could not translate host name "pgsql"`)。これは Docker ネットワークのアタッチが古い状態のまま残っているのが原因。以下で完全に作り直せば解決する:
 ```bash
@@ -38,7 +40,7 @@ php artisan test                    # 全テスト実行、SQLiteインメモリ
 php artisan test --filter=test_authenticated_users_can_visit_the_dashboard   # メソッド名で単一テストを実行
 php artisan test tests/Feature/DashboardTest.php                              # 単一テストファイルを実行
 ```
-テストは Pest スタイルの `it()/test()` 関数ではなく、素の PHPUnit テストクラス(`extends Tests\TestCase`、`test_snake_case` メソッド)。`tests/Pest.php` は存在するが未使用のscaffoldである。
+テストランナーは **Pest**(`test('〜であること', fn () => ...)` + `describe()` でグルーピング)。日本語の説明文をそのままテスト名にできるため仕様書として読める。`Tests\TestCase` の継承と `RefreshDatabase` は `tests/Pest.php` で `Feature` 配下に一括適用している。
 
 ### フロントエンド(bun)
 
@@ -51,19 +53,51 @@ bun run lint         # biome lint --write .
 bun run format       # biome format --write .
 bun run format:check # biome format .
 bun run check        # biome check --write .(フォーマット + lint + import整理をまとめて実行)
-bun run test         # bun testでフロントエンドのテストを実行(Vitestは未使用)
+bun run test         # bun testでReactコンポーネントのテストを実行(Vitestは未使用)
 ```
 
 Lint/フォーマットは ESLint/Prettier ではなく **Biome**(`biome.json`)を使用する。`resources/js/components/ui/**`(shadcn/ui生成コード)はリント対象だがフォーマット対象外(overridesで指定)。`nursery.useSortedClasses` でTailwindクラスの並び替えを行う(対象関数: `clsx`, `cn`)。`public/` はビルド成果物・静的アセット用ディレクトリのため対象外。
+
+**テストは3層構成**: ①バックエンドの振る舞い(HTTP・DB・認証状態・バリデーションメッセージ・Inertiaのprops)は **Pest の Feature テスト**(`tests/Feature/`、`php artisan test`)、②Reactコンポーネントの表示・ロジックは **bun test + happy-dom**(`resources/js/**/*.test.tsx`、`bun run test`)、③実ブラウザでしか観測できないもの(ネイティブの必須入力チェック、送信中のdisabled表示など)だけを **Laravel Dusk によるE2E**(`tests/Browser/`、`php artisan dusk`)で検証する。**まずPest(サーバーサイド)で書けないかを検討し、E2Eは最小限に絞ること**(E2Eは2桁遅い)。Inertiaページであっても `Inertia\Testing\AssertableInertia` でpropsをサーバーサイドから直接検証できる。詳細な使い分けは `resources/js/CLAUDE.md` の「0. テストをどの層に置くか」を参照。
+
+happy-dom側で実際のフォーム送信を行ってはいけない(Inertiaの `router` がプロセス全体で1つのシングルトンとして動作する前提の設計のため、テスト間で画面が汚染される)。送信を伴うものは③のDuskで書く。
+
+E2E(Dusk)の実行前提:
+- `bunx playwright install chromium` を一度実行しておくこと(このコンテナにChrome/Chromiumが無いため、Playwrightが取得したバイナリを `tests/DuskTestCase.php` から参照している。ChromeDriver自体は `php artisan dusk:chrome-driver` で `vendor/laravel/dusk/bin/` に導入済み)
+- `bun run build` を実行し、`public/build` に本番ビルド済みアセットがあること(`public/hot` が残っていると `bun run dev` 用のVite開発サーバー参照になってしまい失敗するので、残っていれば削除する)
+- `docker compose up -d` でアプリ自体が `http://localhost:8080`(`.env` の `APP_URL`)で起動していること
 
 ## テストコード生成
 
 テストケース・テストコードを生成する際の詳細な指示(アウトライン→実装の2段階フロー、AAA、テストデータのライフサイクル管理、モック禁止方針など)は、対象がバックエンド(PHP)かフロントエンド(TypeScript)かでディレクトリスコープの CLAUDE.md に分けている:
 
-- サーバーサイド(PHPUnit)向け: `tests/CLAUDE.md`
-- フロントエンド(Vitest)向け: `resources/js/CLAUDE.md`
+- サーバーサイド(Pest)向け: `tests/CLAUDE.md`
+- フロントエンド(Bun test)向け: `resources/js/CLAUDE.md`
 
 ## アーキテクチャ
+
+### レイヤー構成(Eloquent中心のオニオン)
+
+サーバーサイドは**層をまたぐ依存の向き**を制約する。各層は Eloquent(`App\Models`)を自由に使ってよく、Laravelの機能(FormRequest・Policy・イベント・キュー等)も遠慮なく使う。守るのは向きだけ。
+
+```
+Http ──▶ Application ──▶ Domain ◀── Infrastructure
+                            │
+                    Repositories に interface を置き、
+                    Infrastructure が実装する(依存性の逆転)
+```
+
+| ディレクトリ | 役割 |
+|---|---|
+| `app/Domain/<文脈>/` | ビジネスロジックの核心。`Entities/` `ValueObjects/` `Repositories/`(interface) `Services/` |
+| `app/Application/Services/` | ユースケース。トランザクション境界、イベント発行 |
+| `app/Infrastructure/Repositories/` | Repository の実装(Eloquent) |
+| `app/Http/` | Controller / FormRequest / Middleware |
+| `app/Models/` | Eloquentモデル(DBマッピング)。Laravel標準の位置を維持 |
+
+**内側(Domain)は外側を一切知らない。** これは `tests/Unit/ArchTest.php` で機械的に強制しており、破るとテストが落ちる(文章のルールは必ず破られるため)。層を追加・変更したらそちらも更新すること。
+
+**認証まわり(`App\Models\User`・`app/Http/Controllers/Auth/`・`app/Http/Requests/Auth/`)はこの構成の対象外**で、Laravelスターターキットのまま維持する。既に十分にテストされており、層を切り直す利益がない。
 
 ### ルーティング → Inertiaページ
 

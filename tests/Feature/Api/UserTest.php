@@ -1,25 +1,19 @@
 <?php
 
-namespace Tests\Feature\Api;
-
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
 
-class UserTest extends TestCase
-{
-    use RefreshDatabase;
+/*
+ * GET /api/user(Sanctumトークンで認証する、モバイルクライアント向けのJSON API)を検証する。
+ */
 
-    public function test_guests_cannot_view_the_authenticated_user()
-    {
+describe('認証済みユーザーの取得', function () {
+    test('トークンなしでアクセスした時、認証エラーになること', function () {
         $this->getJson('/api/user')->assertUnauthorized();
-    }
+    });
 
-    public function test_users_can_only_see_their_own_user_information()
-    {
+    test('自分のトークンでアクセスした時、自分のユーザー情報だけが返されること', function () {
         $userA = User::factory()->create();
         $userB = User::factory()->create();
-
         $tokenA = $userA->createToken('phone')->plainTextToken;
 
         $response = $this->getJsonAsToken($tokenA, '/api/user');
@@ -27,25 +21,28 @@ class UserTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('id', $userA->id)
             ->assertJsonPath('email', $userA->email);
+        expect($response->json('id'))->not->toBe($userB->id);
+        expect($response->json('email'))->not->toBe($userB->email);
+    });
 
-        $this->assertNotSame($userB->id, $response->json('id'));
-        $this->assertNotSame($userB->email, $response->json('email'));
-    }
-
-    public function test_each_users_token_resolves_to_that_user_only()
-    {
+    test('それぞれのトークンが、そのトークンの持ち主だけに解決されること', function () {
         $userA = User::factory()->create();
         $userB = User::factory()->create();
-
         $tokenA = $userA->createToken('phone')->plainTextToken;
         $tokenB = $userB->createToken('phone')->plainTextToken;
 
-        $this->getJsonAsToken($tokenA, '/api/user')
-            ->assertOk()
-            ->assertJsonPath('id', $userA->id);
+        $this->getJsonAsToken($tokenA, '/api/user')->assertOk()->assertJsonPath('id', $userA->id);
+        $this->getJsonAsToken($tokenB, '/api/user')->assertOk()->assertJsonPath('id', $userB->id);
+    });
 
-        $this->getJsonAsToken($tokenB, '/api/user')
-            ->assertOk()
-            ->assertJsonPath('id', $userB->id);
-    }
-}
+    test('返されるユーザー情報にパスワードが含まれないこと', function () {
+        $user = User::factory()->create();
+        $token = $user->createToken('phone')->plainTextToken;
+
+        $response = $this->getJsonAsToken($token, '/api/user');
+
+        $response->assertOk()
+            ->assertJsonMissingPath('password')
+            ->assertJsonMissingPath('remember_token');
+    });
+});

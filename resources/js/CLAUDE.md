@@ -2,6 +2,50 @@
 
 `resources/js/` 配下(フロントエンド / TypeScript)でテストコードを生成・更新する際は、以下の2段階のフローに従うこと。
 
+## 0. テストをどの層に置くか(最重要)
+
+このプロジェクトのテストは**3層**に分かれている。**まず「その検証は本当にブラウザやReactを介さないと確かめられないか」を問うこと。** サーバーサイドで確かめられることは、すべて①に置く。
+
+| 層 | 置き場所 | 何を検証するか | 速度の目安 |
+|---|---|---|---|
+| **① バックエンド** | `tests/Feature/**Test.php`(Pest) | HTTPの応答・リダイレクト先・**DBの状態**・**認証状態**・**バリデーションメッセージ**・**Inertiaに渡すprops** | 80件で約7秒 |
+| **② コンポーネント** | `resources/js/**/*.test.tsx`(bun test + happy-dom) | Reactの描画結果・propsによる表示分岐・クライアント側のみで完結する操作(チェックボックスの開閉など) | 20件で約1秒 |
+| **③ E2E** | `tests/Browser/**Test.php`(Laravel Dusk) | **実ブラウザでしか観測できないものだけ** | 20件で約20秒 |
+
+### ① バックエンド(Pest)を第一候補にすること
+
+Inertiaページであっても、`Inertia\Testing\AssertableInertia` を使えば「どのページコンポーネントに、どんなpropsが渡ったか」をサーバーサイドから直接検証できる。書き方は `tests/Feature/Auth/AuthenticationTest.php` を参照。
+
+```php
+$response->assertInertia(fn (AssertableInertia $page) => $page
+    ->component('auth/login')
+    ->where('canResetPassword', true));
+```
+
+`RefreshDatabase` によるトランザクション自動ロールバックでテスト間の独立性が保証され、Eloquentで直接アサートでき、③より2桁速い。**「登録するとDBにユーザーが作られる」「バリデーションエラーになる」「認証される/されない」といった検証をE2Eに書いてはいけない。**
+
+### ② コンポーネント(happy-dom)
+
+`resources/js/test-utils/inertia.tsx` の `renderInertiaPage` でInertiaページをレンダリングする。
+
+- Inertiaページは内部で `<Head>` を使っており、素の `render(<Component />)` ではcontext不足でクラッシュする。`renderInertiaPage` はInertia自身の `<App>` で最小限ラップして解決している。
+- **フォーム送信・`router.visit()` を伴う操作は、この方式では絶対に行わないこと。** Inertiaの `router` はプロセス全体で1つだけ初期化される前提のシングルトンで、1ブラウザタブに1つの `<App>` という設計を暗黙に要求している。テストごとに `<App>` を再マウントしながら実際の非同期レスポンスを発生させると、それが後から解決した際に「別のテストが今マウントしている `<App>`」を書き換えてしまう(過去に実際に発生したクロステスト汚染)。実際に送信するものは③へ。
+
+コマンドは `bun run test`(このディレクトリ配下の `*.test.tsx` だけが対象。E2EはPHP側にあるため混ざらない)。
+
+### ③ E2E(Laravel Dusk)は最小限に絞ること
+
+**PHPで書く。** `tests/Browser/` 配下に置き、`php artisan dusk` で実行する。詳しい書き方は `tests/CLAUDE.md`「E2E(Dusk)」を参照。
+
+**実ブラウザでしか観測できないものに限る。** 具体的には:
+
+- ブラウザ標準のフォームバリデーション(`required` による送信ブロック、`validity.valueMissing`)
+- 送信中(`processing`)の見た目 — ボタン・入力欄のdisabled、ローディングスピナー
+- 送信後のフォームの状態 — エラー時にパスワード欄がクリアされる/他の欄は保持される
+- 「ブラウザで実際に操作して目的の画面まで到達できる」ことの通し確認(**1ページにつき1件程度**。認証状態やDBの検証は①でやる)
+
+同じページに対して①②③のファイルを分けてよい(例: `tests/Feature/Auth/AuthenticationTest.php` / `resources/js/pages/auth/login.test.tsx` / `tests/Browser/LoginTest.php`)。
+
 ## 1. テストケース生成(アウトラインのみ)
 
 以下の実現したいことに基づいて、この機能を実現する関数の正しさを検証するための網羅的なテストケースをVitestで生成しテストファイルを作成・更新してください。テストコードや実装コードはまだ書かず、テストケースのみを出力してください。エッジケースや制約条件がしっかりテストされているか確認できるように、各テストメソッドには意図がわかるコメントを添えてください。もし、仕様やデータフローが不明瞭であれば都度ユーザに聞いて下さい。
@@ -50,6 +94,8 @@
     - `beforeEach` にデータ準備をまとめる場合でも、各 `it` ブロック内を読んだだけで「何がテストされているか」「なぜそのアサートになるのか」が推測できるように、テストの意図を明確に保ってください。
 
 6. テストユーティリティを活用する
-    - `resources/js/test-utils/` に存在するテストユーティリティ(`happydom.ts`・`testing-library.ts`・`matchers.d.ts`)を活用してください。`bunfig.toml` の `[test].preload` で自動的に読み込まれるため、個別のテストファイルからimportする必要はありません。
+    - `resources/js/test-utils/` に存在するテストユーティリティを活用してください。
+        - `happydom.ts`・`testing-library.ts`・`matchers.d.ts` — happy-dom環境のセットアップ。`bunfig.toml` の `[test].preload` で自動的に読み込まれるため、個別のテストファイルからimportする必要はありません。
+        - `inertia.tsx` — happy-dom側でInertiaページをレンダリングする `renderInertiaPage`(上記0節参照)。内部で `route()` グローバルを `ziggy.js`(`php artisan ziggy:generate` の生成物、ルート追加時は再生成すること)から構築します。
     - また、必要なユーティリティ関数(カスタムレンダー関数など)があれば `resources/js/test-utils/` に追加・改修してください
     - テストコードが増えるに連れ、よりよいユーティリティ関数が整備可能ならゼロベースで再構築してください

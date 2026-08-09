@@ -1,16 +1,10 @@
 <?php
 
-namespace Tests\Unit;
+/*
+ * Unit配下は、Laravelのアプリケーション起動やDBを必要としない純粋なテストを置く場所。
+ * (アプリケーションのコンテナが必要なテストは tests/Feature/ 側に置くこと)
+ */
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-class ExampleTest extends TestCase
-{
-    use RefreshDatabase;
-
-    public function test_that_true_is_true()
-    {
-        $this->assertTrue(true);
-    }
-}
+test('サンプル: Unitテストが実行できること', function () {
+    expect(true)->toBeTrue();
+});

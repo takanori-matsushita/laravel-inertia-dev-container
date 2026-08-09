@@ -8,6 +8,11 @@ cd /var/www/html
 composer install
 bun install
 
+# Build the frontend assets. Blade's @vite reads public/build/manifest.json, so without this
+# every page 500s with ViteManifestNotFoundException until someone runs a build (or starts the
+# Vite dev server, which points @vite at itself via public/hot instead).
+bun run build
+
 if grep -q '^APP_KEY=$' .env; then
     php artisan key:generate --ansi
 fi

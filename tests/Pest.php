@@ -1,16 +1,18 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\DuskTestCase;
 use Tests\TestCase;
 
 /*
 |--------------------------------------------------------------------------
-| Test Case
+| Test Case (Feature)
 |--------------------------------------------------------------------------
 |
-| The closure you provide to your test functions is always bound to a specific PHPUnit test
-| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
-| need to change it using the "pest()" function to bind a different classes or traits.
+| Feature配下のテストは Laravel のアプリケーションを起動する必要があるため、
+| Tests\TestCase(ここに getJsonAsToken などの共通ヘルパーがある)を継承させる。
+| あわせて RefreshDatabase を有効にし、各テストの後にDBを自動でロールバックさせる
+| ことで、テスト間の完全な独立性(Test Isolation)を保証する。
 |
 */
 
@@ -20,31 +22,24 @@ pest()->extend(TestCase::class)
 
 /*
 |--------------------------------------------------------------------------
-| Expectations
+| Test Case (Browser / Dusk)
 |--------------------------------------------------------------------------
 |
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
+| Browser配下は実ブラウザを操作するE2Eテスト。別プロセスで動いているアプリへ
+| HTTP経由でアクセスするため RefreshDatabase は使えない(トランザクションを共有
+| できない)。テストデータは各テストで作成し、後片付けまで責任を持つこと。
 |
 */
 
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
+pest()->extend(DuskTestCase::class)
+    ->in('Browser');
 
 /*
 |--------------------------------------------------------------------------
-| Functions
+| Test Case (Unit)
 |--------------------------------------------------------------------------
 |
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
+| Unit配下はアプリケーションの起動やDBを必要としない純粋なテストを置く場所。
+| Laravelのコンテナが要るテストは Feature 側に置くこと。
 |
 */
-
-function something()
-{
-    // ..
-}

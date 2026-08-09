@@ -11,14 +11,21 @@ else
 EXEC := docker compose exec -T app
 endif
 
-.PHONY: help setup env up composer-install bun-install key wait-db migrate
+.PHONY: help setup env up composer-install bun-install build key wait-db migrate \
+        test test-component test-e2e test-all
 
 help:
-	@echo "make setup  - 初回ビルド(env作成 → コンテナ起動 → 依存関係install → APP_KEY生成 → migrate)"
-	@echo "              ホスト/devcontainer どちらから実行しても動作します。"
+	@echo "make setup          - 初回ビルド(env作成 → コンテナ起動 → 依存関係install → アセットbuild → APP_KEY生成 → migrate)"
+	@echo "                      ホスト/devcontainer どちらから実行しても動作します。"
+	@echo "make build          - フロントエンドの本番ビルド(public/build を生成)"
+	@echo ""
+	@echo "make test           - ① バックエンド(Pest / tests/Feature)"
+	@echo "make test-component - ② Reactコンポーネント(bun test)"
+	@echo "make test-e2e       - ③ E2E(Dusk / tests/Browser)。要: アプリ起動 + public/build"
+	@echo "make test-all       - ①②③ をまとめて実行"
 
 ## 初回ビルドで必要な一連の手順をまとめたターゲット
-setup: env up composer-install bun-install key wait-db migrate
+setup: env up composer-install bun-install build key wait-db migrate
 	@echo "Setup complete."
 
 env:
@@ -62,3 +69,25 @@ wait-db:
 
 migrate:
 	$(EXEC) php artisan migrate
+
+# フロントエンドの本番ビルド。Blade の @vite が public/build/manifest.json を読むため、
+# これが無いと画面が ViteManifestNotFoundException で 500 になる(E2Eは全滅する)。
+# `bun run dev` を使う場合は public/hot 経由でVite開発サーバーを参照するため不要。
+build:
+	$(EXEC) bun run build
+
+## テスト(3層。それぞれ独立して実行できる)
+# ① バックエンドの振る舞い(HTTP・DB・認証状態・バリデーション・Inertiaのprops)
+test:
+	$(EXEC) php artisan test
+
+# ② Reactコンポーネントの表示・ロジック
+test-component:
+	$(EXEC) bun run test
+
+# ③ 実ブラウザでしか観測できない挙動。アプリが起動済みで、かつ public/build が
+#    最新であること(アセットを変更したら `make build` を先に実行する)。
+test-e2e:
+	$(EXEC) php artisan dusk
+
+test-all: test test-component test-e2e
