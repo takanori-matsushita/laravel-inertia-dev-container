@@ -3,12 +3,16 @@ SHELL := /bin/bash
 # `make` はホスト側でも devcontainer 内でも実行できる。
 # /.dockerenv の有無でコンテナ内かどうかを判定し、コンテナ内なら php/composer/bun を
 # 直接実行、ホスト側なら `docker compose exec` 経由で実行するようコマンドを切り替える。
+#
+# `--user sail` は必須。付けないと exec は root で走り、生成物(public/build や vendor)が
+# root所有になってホスト側から書き換えられなくなる(次回の build が EACCES で失敗する)。
+# sail のUID/GIDは .devcontainer/initialize.sh がホストに合わせて .env に書き込んでいる。
 IN_CONTAINER := $(shell [ -f /.dockerenv ] && echo 1 || echo 0)
 
 ifeq ($(IN_CONTAINER),1)
 EXEC :=
 else
-EXEC := docker compose exec -T app
+EXEC := docker compose exec -T --user sail app
 endif
 
 .PHONY: help setup env up composer-install bun-install build key wait-db migrate \
