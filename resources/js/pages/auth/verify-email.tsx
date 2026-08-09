@@ -1,21 +1,12 @@
 // Components
-import { Head, useForm } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
-import type { FormEventHandler } from 'react';
 
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import AuthLayout from '@/layouts/auth-layout';
 
 export default function VerifyEmail({ status }: { status?: string }) {
-    const { post, processing } = useForm({});
-
-    const submit: FormEventHandler = (e) => {
-        e.preventDefault();
-
-        post(route('verification.send'));
-    };
-
     return (
         <AuthLayout
             title="メールアドレスの確認"
@@ -29,16 +20,20 @@ export default function VerifyEmail({ status }: { status?: string }) {
                 </div>
             )}
 
-            <form onSubmit={submit} className="space-y-6 text-center">
-                <Button disabled={processing} variant="secondary">
-                    {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                    確認メールを再送する
-                </Button>
+            <Form action={route('verification.send')} method="post" className="space-y-6 text-center">
+                {({ processing }) => (
+                    <>
+                        <Button disabled={processing} variant="secondary">
+                            {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                            確認メールを再送する
+                        </Button>
 
-                <TextLink href={route('logout')} method="post" className="mx-auto block text-sm">
-                    ログアウト
-                </TextLink>
-            </form>
+                        <TextLink href={route('logout')} method="post" className="mx-auto block text-sm">
+                            ログアウト
+                        </TextLink>
+                    </>
+                )}
+            </Form>
         </AuthLayout>
     );
 }

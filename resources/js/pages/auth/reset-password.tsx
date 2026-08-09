@@ -1,6 +1,5 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
-import type { FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -13,86 +12,65 @@ interface ResetPasswordProps {
     email: string;
 }
 
-interface ResetPasswordForm {
-    token: string;
-    email: string;
-    password: string;
-    password_confirmation: string;
-}
-
 export default function ResetPassword({ token, email }: ResetPasswordProps) {
-    const { data, setData, post, processing, errors, reset } = useForm<ResetPasswordForm>({
-        token: token,
-        email: email,
-        password: '',
-        password_confirmation: '',
-    });
-
-    const submit: FormEventHandler = (e) => {
-        e.preventDefault();
-        post(route('password.store'), {
-            onFinish: () => reset('password', 'password_confirmation'),
-        });
-    };
-
     return (
         <AuthLayout title="パスワードの再設定" description="新しいパスワードを入力してください">
             <Head title="パスワードの再設定" />
 
-            <form onSubmit={submit}>
-                <div className="grid gap-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">メールアドレス</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            name="email"
-                            autoComplete="email"
-                            value={data.email}
-                            className="mt-1 block w-full"
-                            readOnly
-                            onChange={(e) => setData('email', e.target.value)}
-                        />
-                        <InputError message={errors.email} className="mt-2" />
-                    </div>
+            <Form action={route('password.store')} method="post" resetOnError={['password', 'password_confirmation']}>
+                {({ processing, errors }) => (
+                    <div className="grid gap-6">
+                        {/* トークンはURL経由で受け取り、画面には出さずそのまま送信する。 */}
+                        <input type="hidden" name="token" value={token} />
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="password">新しいパスワード</Label>
-                        <Input
-                            id="password"
-                            type="password"
-                            name="password"
-                            autoComplete="new-password"
-                            value={data.password}
-                            className="mt-1 block w-full"
-                            autoFocus
-                            onChange={(e) => setData('password', e.target.value)}
-                            placeholder="新しいパスワード"
-                        />
-                        <InputError message={errors.password} />
-                    </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="email">メールアドレス</Label>
+                            <Input
+                                id="email"
+                                type="email"
+                                name="email"
+                                autoComplete="email"
+                                defaultValue={email}
+                                className="mt-1 block w-full"
+                                readOnly
+                            />
+                            <InputError message={errors.email} className="mt-2" />
+                        </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="password_confirmation">パスワード(確認)</Label>
-                        <Input
-                            id="password_confirmation"
-                            type="password"
-                            name="password_confirmation"
-                            autoComplete="new-password"
-                            value={data.password_confirmation}
-                            className="mt-1 block w-full"
-                            onChange={(e) => setData('password_confirmation', e.target.value)}
-                            placeholder="パスワード(確認)"
-                        />
-                        <InputError message={errors.password_confirmation} className="mt-2" />
-                    </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="password">新しいパスワード</Label>
+                            <Input
+                                id="password"
+                                type="password"
+                                name="password"
+                                autoComplete="new-password"
+                                className="mt-1 block w-full"
+                                autoFocus
+                                placeholder="新しいパスワード"
+                            />
+                            <InputError message={errors.password} />
+                        </div>
 
-                    <Button type="submit" className="mt-4 w-full" disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                        パスワードを再設定
-                    </Button>
-                </div>
-            </form>
+                        <div className="grid gap-2">
+                            <Label htmlFor="password_confirmation">パスワード(確認)</Label>
+                            <Input
+                                id="password_confirmation"
+                                type="password"
+                                name="password_confirmation"
+                                autoComplete="new-password"
+                                className="mt-1 block w-full"
+                                placeholder="パスワード(確認)"
+                            />
+                            <InputError message={errors.password_confirmation} className="mt-2" />
+                        </div>
+
+                        <Button type="submit" className="mt-4 w-full" disabled={processing}>
+                            {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                            パスワードを再設定
+                        </Button>
+                    </div>
+                )}
+            </Form>
         </AuthLayout>
     );
 }

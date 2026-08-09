@@ -1,5 +1,6 @@
-import { useForm } from '@inertiajs/react';
-import { type FormEventHandler, useRef } from 'react';
+import type { FormComponentRef } from '@inertiajs/core';
+import { Form } from '@inertiajs/react';
+import { useRef, useState } from 'react';
 import HeadingSmall from '@/components/heading-small';
 // Components...
 import InputError from '@/components/input-error';
@@ -9,23 +10,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export default function DeleteUser() {
+    const formRef = useRef<FormComponentRef>(null);
     const passwordInput = useRef<HTMLInputElement>(null);
-    const { data, setData, delete: destroy, processing, reset, errors, clearErrors } = useForm({ password: '' });
+    const [open, setOpen] = useState(false);
 
-    const deleteUser: FormEventHandler = (e) => {
-        e.preventDefault();
+    // ダイアログを閉じるときは入力とエラーの両方を捨てる(開き直したときに
+    // 前回の失敗が残っていると、何も入力していないのにエラーが出ているように見えるため)。
+    const handleOpenChange = (nextOpen: boolean) => {
+        setOpen(nextOpen);
 
-        destroy(route('profile.destroy'), {
-            preserveScroll: true,
-            onSuccess: () => closeModal(),
-            onError: () => passwordInput.current?.focus(),
-            onFinish: () => reset(),
-        });
-    };
-
-    const closeModal = () => {
-        clearErrors();
-        reset();
+        if (!nextOpen) {
+            formRef.current?.clearErrors();
+            formRef.current?.reset();
+        }
     };
 
     return (
@@ -37,7 +34,7 @@ export default function DeleteUser() {
                     <p className="text-sm">Please proceed with caution, this cannot be undone.</p>
                 </div>
 
-                <Dialog>
+                <Dialog open={open} onOpenChange={handleOpenChange}>
                     <DialogTrigger asChild>
                         <Button variant="destructive">Delete account</Button>
                     </DialogTrigger>
@@ -47,38 +44,47 @@ export default function DeleteUser() {
                             Once your account is deleted, all of its resources and data will also be permanently deleted. Please enter your password
                             to confirm you would like to permanently delete your account.
                         </DialogDescription>
-                        <form className="space-y-6" onSubmit={deleteUser}>
-                            <div className="grid gap-2">
-                                <Label htmlFor="password" className="sr-only">
-                                    Password
-                                </Label>
+                        <Form
+                            ref={formRef}
+                            action={route('profile.destroy')}
+                            method="delete"
+                            options={{ preserveScroll: true }}
+                            resetOnError={['password']}
+                            onError={() => passwordInput.current?.focus()}
+                            onSuccess={() => setOpen(false)}
+                            className="space-y-6"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="password" className="sr-only">
+                                            Password
+                                        </Label>
 
-                                <Input
-                                    id="password"
-                                    type="password"
-                                    name="password"
-                                    ref={passwordInput}
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    placeholder="Password"
-                                    autoComplete="current-password"
-                                />
+                                        <Input
+                                            id="password"
+                                            type="password"
+                                            name="password"
+                                            ref={passwordInput}
+                                            placeholder="Password"
+                                            autoComplete="current-password"
+                                        />
 
-                                <InputError message={errors.password} />
-                            </div>
+                                        <InputError message={errors.password} />
+                                    </div>
 
-                            <DialogFooter>
-                                <DialogClose asChild>
-                                    <Button variant="secondary" onClick={closeModal}>
-                                        Cancel
-                                    </Button>
-                                </DialogClose>
+                                    <DialogFooter>
+                                        <DialogClose asChild>
+                                            <Button variant="secondary">Cancel</Button>
+                                        </DialogClose>
 
-                                <Button variant="destructive" disabled={processing} asChild>
-                                    <button type="submit">Delete account</button>
-                                </Button>
-                            </DialogFooter>
-                        </form>
+                                        <Button variant="destructive" disabled={processing} asChild>
+                                            <button type="submit">Delete account</button>
+                                        </Button>
+                                    </DialogFooter>
+                                </>
+                            )}
+                        </Form>
                     </DialogContent>
                 </Dialog>
             </div>

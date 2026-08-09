@@ -1,6 +1,7 @@
 import { Transition } from '@headlessui/react';
-import { Head, useForm } from '@inertiajs/react';
-import { type FormEventHandler, useRef } from 'react';
+import type { FormComponentRef } from '@inertiajs/core';
+import { Form, Head } from '@inertiajs/react';
+import { useRef } from 'react';
 import HeadingSmall from '@/components/heading-small';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -18,34 +19,9 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function Password() {
+    const formRef = useRef<FormComponentRef>(null);
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
-
-    const { data, setData, errors, put, reset, processing, recentlySuccessful } = useForm({
-        current_password: '',
-        password: '',
-        password_confirmation: '',
-    });
-
-    const updatePassword: FormEventHandler = (e) => {
-        e.preventDefault();
-
-        put(route('password.update'), {
-            preserveScroll: true,
-            onSuccess: () => reset(),
-            onError: (errors) => {
-                if (errors.password) {
-                    reset('password', 'password_confirmation');
-                    passwordInput.current?.focus();
-                }
-
-                if (errors.current_password) {
-                    reset('current_password');
-                    currentPasswordInput.current?.focus();
-                }
-            },
-        });
-    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -55,71 +31,92 @@ export default function Password() {
                 <div className="space-y-6">
                     <HeadingSmall title="Update password" description="Ensure your account is using a long, random password to stay secure" />
 
-                    <form onSubmit={updatePassword} className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="current_password">Current password</Label>
+                    <Form
+                        ref={formRef}
+                        action={route('password.update')}
+                        method="put"
+                        options={{ preserveScroll: true }}
+                        resetOnSuccess
+                        // 間違えた欄だけを空にしてそこへフォーカスを戻す。`resetOnError` は
+                        // どのエラーでも指定した全欄を消してしまうため、ここでは手動で出し分ける。
+                        onError={(errors) => {
+                            if (errors.password) {
+                                formRef.current?.reset('password', 'password_confirmation');
+                                passwordInput.current?.focus();
+                            }
 
-                            <Input
-                                id="current_password"
-                                ref={currentPasswordInput}
-                                value={data.current_password}
-                                onChange={(e) => setData('current_password', e.target.value)}
-                                type="password"
-                                className="mt-1 block w-full"
-                                autoComplete="current-password"
-                                placeholder="Current password"
-                            />
+                            if (errors.current_password) {
+                                formRef.current?.reset('current_password');
+                                currentPasswordInput.current?.focus();
+                            }
+                        }}
+                        className="space-y-6"
+                    >
+                        {({ processing, errors, recentlySuccessful }) => (
+                            <>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="current_password">Current password</Label>
 
-                            <InputError message={errors.current_password} />
-                        </div>
+                                    <Input
+                                        id="current_password"
+                                        name="current_password"
+                                        ref={currentPasswordInput}
+                                        type="password"
+                                        className="mt-1 block w-full"
+                                        autoComplete="current-password"
+                                        placeholder="Current password"
+                                    />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password">New password</Label>
+                                    <InputError message={errors.current_password} />
+                                </div>
 
-                            <Input
-                                id="password"
-                                ref={passwordInput}
-                                value={data.password}
-                                onChange={(e) => setData('password', e.target.value)}
-                                type="password"
-                                className="mt-1 block w-full"
-                                autoComplete="new-password"
-                                placeholder="New password"
-                            />
+                                <div className="grid gap-2">
+                                    <Label htmlFor="password">New password</Label>
 
-                            <InputError message={errors.password} />
-                        </div>
+                                    <Input
+                                        id="password"
+                                        name="password"
+                                        ref={passwordInput}
+                                        type="password"
+                                        className="mt-1 block w-full"
+                                        autoComplete="new-password"
+                                        placeholder="New password"
+                                    />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password_confirmation">Confirm password</Label>
+                                    <InputError message={errors.password} />
+                                </div>
 
-                            <Input
-                                id="password_confirmation"
-                                value={data.password_confirmation}
-                                onChange={(e) => setData('password_confirmation', e.target.value)}
-                                type="password"
-                                className="mt-1 block w-full"
-                                autoComplete="new-password"
-                                placeholder="Confirm password"
-                            />
+                                <div className="grid gap-2">
+                                    <Label htmlFor="password_confirmation">Confirm password</Label>
 
-                            <InputError message={errors.password_confirmation} />
-                        </div>
+                                    <Input
+                                        id="password_confirmation"
+                                        name="password_confirmation"
+                                        type="password"
+                                        className="mt-1 block w-full"
+                                        autoComplete="new-password"
+                                        placeholder="Confirm password"
+                                    />
 
-                        <div className="flex items-center gap-4">
-                            <Button disabled={processing}>Save password</Button>
+                                    <InputError message={errors.password_confirmation} />
+                                </div>
 
-                            <Transition
-                                show={recentlySuccessful}
-                                enter="transition ease-in-out"
-                                enterFrom="opacity-0"
-                                leave="transition ease-in-out"
-                                leaveTo="opacity-0"
-                            >
-                                <p className="text-neutral-600 text-sm">Saved</p>
-                            </Transition>
-                        </div>
-                    </form>
+                                <div className="flex items-center gap-4">
+                                    <Button disabled={processing}>Save password</Button>
+
+                                    <Transition
+                                        show={recentlySuccessful}
+                                        enter="transition ease-in-out"
+                                        enterFrom="opacity-0"
+                                        leave="transition ease-in-out"
+                                        leaveTo="opacity-0"
+                                    >
+                                        <p className="text-neutral-600 text-sm">Saved</p>
+                                    </Transition>
+                                </div>
+                            </>
+                        )}
+                    </Form>
                 </div>
             </SettingsLayout>
         </AppLayout>

@@ -1,6 +1,5 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
-import type { SubmitEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
@@ -10,12 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 
-interface LoginForm {
-    email: string;
-    password: string;
-    remember: boolean;
-}
-
 interface LoginProps {
     status?: string;
     canResetPassword: boolean;
@@ -23,81 +16,72 @@ interface LoginProps {
 }
 
 export default function Login({ status, canResetPassword, isLocal }: LoginProps) {
-    const { data, setData, post, processing, errors, reset } = useForm<LoginForm>({
-        email: isLocal ? 'admin@example.com' : '',
-        password: isLocal ? 'password' : '',
-        remember: false,
-    });
-
-    const submit: SubmitEventHandler = (e) => {
-        e.preventDefault();
-        post(route('login'), {
-            onFinish: () => reset('password'),
-        });
-    };
-
     return (
         <AuthLayout title="ログイン" description="">
             <Head title="ログイン" />
 
-            <form className="flex flex-col gap-6" onSubmit={submit}>
-                <div className="grid gap-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">メールアドレス</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            required
-                            autoFocus
-                            tabIndex={0}
-                            autoComplete="email"
-                            value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            placeholder="email@example.com"
-                        />
-                        <InputError message={errors.email} />
-                    </div>
+            <Form action={route('login')} method="post" resetOnError={['password']} className="flex flex-col gap-6">
+                {({ processing, errors }) => (
+                    <>
+                        <div className="grid gap-6">
+                            <div className="grid gap-2">
+                                <Label htmlFor="email">メールアドレス</Label>
+                                <Input
+                                    id="email"
+                                    type="email"
+                                    name="email"
+                                    required
+                                    autoFocus
+                                    tabIndex={0}
+                                    autoComplete="email"
+                                    defaultValue={isLocal ? 'admin@example.com' : undefined}
+                                    placeholder="email@example.com"
+                                />
+                                <InputError message={errors.email} />
+                            </div>
 
-                    <div className="grid gap-2">
-                        <div className="flex items-center">
-                            <Label htmlFor="password">パスワード</Label>
-                            {canResetPassword && (
-                                <TextLink href={route('password.request')} className="ml-auto text-sm" tabIndex={0}>
-                                    パスワードをお忘れですか?
-                                </TextLink>
-                            )}
+                            <div className="grid gap-2">
+                                <div className="flex items-center">
+                                    <Label htmlFor="password">パスワード</Label>
+                                    {canResetPassword && (
+                                        <TextLink href={route('password.request')} className="ml-auto text-sm" tabIndex={0}>
+                                            パスワードをお忘れですか?
+                                        </TextLink>
+                                    )}
+                                </div>
+                                <Input
+                                    id="password"
+                                    type="password"
+                                    name="password"
+                                    required
+                                    tabIndex={0}
+                                    autoComplete="current-password"
+                                    defaultValue={isLocal ? 'password' : undefined}
+                                    placeholder="パスワード"
+                                />
+                                <InputError message={errors.password} />
+                            </div>
+
+                            <div className="flex items-center space-x-3">
+                                <Checkbox id="remember" name="remember" tabIndex={0} />
+                                <Label htmlFor="remember">ログイン状態を保持する</Label>
+                            </div>
+
+                            <Button type="submit" className="mt-4 w-full" tabIndex={0} disabled={processing}>
+                                {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                                ログイン
+                            </Button>
                         </div>
-                        <Input
-                            id="password"
-                            type="password"
-                            required
-                            tabIndex={0}
-                            autoComplete="current-password"
-                            value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            placeholder="パスワード"
-                        />
-                        <InputError message={errors.password} />
-                    </div>
 
-                    <div className="flex items-center space-x-3">
-                        <Checkbox id="remember" name="remember" tabIndex={0} />
-                        <Label htmlFor="remember">ログイン状態を保持する</Label>
-                    </div>
-
-                    <Button type="submit" className="mt-4 w-full" tabIndex={0} disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                        ログイン
-                    </Button>
-                </div>
-
-                <div className="text-center text-muted-foreground text-sm">
-                    アカウントをお持ちでないですか?{' '}
-                    <TextLink href={route('register')} tabIndex={0}>
-                        新規登録
-                    </TextLink>
-                </div>
-            </form>
+                        <div className="text-center text-muted-foreground text-sm">
+                            アカウントをお持ちでないですか?{' '}
+                            <TextLink href={route('register')} tabIndex={0}>
+                                新規登録
+                            </TextLink>
+                        </div>
+                    </>
+                )}
+            </Form>
 
             {status && <div className="mb-4 text-center font-medium text-green-600 text-sm">{status}</div>}
         </AuthLayout>
