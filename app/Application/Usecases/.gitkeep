@@ -1,0 +1,3 @@
+アプリケーション層(ユースケース)。トランザクション境界とイベント発行を担う。
+Domain の Repositories interface に依存し、実装はサービスコンテナ経由で注入する。
+Http / Infrastructure に依存してはいけない。

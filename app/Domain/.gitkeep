@@ -1,0 +1,5 @@
+ドメイン層。文脈ごとに app/Domain/<文脈>/ を作り、その下に
+Entities/ ValueObjects/ Repositories/(interface) Services/ を置く。
+外側(Http / Application / Infrastructure)に依存してはいけない
+— tests/Unit/ArchTest.php で強制している。
+詳細は CLAUDE.md「レイヤー構成」を参照。

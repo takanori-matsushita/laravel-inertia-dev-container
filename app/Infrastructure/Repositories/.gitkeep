@@ -1,0 +1,2 @@
+インフラ層。Domain の Repositories interface を Eloquent で実装する。
+Http / Application に依存してはいけない。

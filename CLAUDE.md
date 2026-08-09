@@ -90,7 +90,7 @@ Http ──▶ Application ──▶ Domain ◀── Infrastructure
 | ディレクトリ | 役割 |
 |---|---|
 | `app/Domain/<文脈>/` | ビジネスロジックの核心。`Entities/` `ValueObjects/` `Repositories/`(interface) `Services/` |
-| `app/Application/Services/` | ユースケース。トランザクション境界、イベント発行 |
+| `app/Application/Usecases/` | ユースケース。トランザクション境界、イベント発行 |
 | `app/Infrastructure/Repositories/` | Repository の実装(Eloquent) |
 | `app/Http/` | Controller / FormRequest / Middleware |
 | `app/Models/` | Eloquentモデル(DBマッピング)。Laravel標準の位置を維持 |
